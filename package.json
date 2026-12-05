@@ -17,7 +17,7 @@
     "underscore": "^1.13.1"
   },
   "engines": {
-    "node": "16.6.1"
+    "node": "22.23.4"
   },
   "devDependencies": {
     "jasmine": "^3.10.0"
