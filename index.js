@@ -9,6 +9,14 @@ const BotDataService = require('./data/BotDataService');
 const TextExporter = require('./export/textexporter');
 const util = require('./util');
 const AshesLiveHelper = require('./algo/AshesLiveHelper');
+const logger = require('./logger');
+const axios = require('axios');
+
+process.on('unhandledRejection', (reason) => logger.error('unhandled promise rejection:', reason));
+process.on('uncaughtException', (err) => {
+    logger.error('uncaught exception:', err);
+    process.exit(1);
+});
 
 
 let carousel = new Carousel();
@@ -25,8 +33,21 @@ const client = new Client({
 });
 
 client.on('ready', () => {
-    console.log(`Logged in as ${client.user.tag}!`);
+    logger.info(`Logged in as ${client.user.tag}!`);
+    logPublicIp();
 });
+
+// Logs the outbound public IP (the address MongoDB Atlas sees) to help with Network Access allowlisting.
+async function logPublicIp() {
+    try {
+        const res = await axios.get('https://api.ipify.org', { timeout: 5000 });
+        logger.info(`public IP: ${res.data}`);
+    } catch (err) {
+        logger.warn('unable to determine public IP:', err.message);
+    }
+}
+client.on(Events.Error, (err) => logger.error('discord client error:', err));
+client.on(Events.Warn, (info) => logger.warn('discord client warning:', info));
 
 client.on(Events.MessageCreate, async msg => {
     if (msg.content[0] !== '!') {
@@ -141,32 +162,41 @@ client.on(Events.MessageCreate, async msg => {
             }
 
             if (action === 'pair') {
+                const ctx = `[pair ${command}]`;
+                logger.info(ctx, `requested by ${msg.author?.tag} in #${msg.channel?.name} (guild: ${msg.guild?.name})`);
                 try {
                     const dataService = new BotDataService();
-                    const latest = await dataService.getLatest(command);
                     const previousTen = await dataService.getPrevious(command, 10);
+                    logger.info(ctx, `loaded ${previousTen?.length ?? 0} previous pairing rounds`);
+                    logger.debug(ctx, 'previous round dates:', (previousTen || []).map(p => p.datePaired));
 
                     const memberNames = discordRole.members.sort((a, b) => a.displayName.toLowerCase() < b.displayName.toLowerCase() ? -1 : 1)
                         .map(m => m.displayName);
+                    logger.info(ctx, `role '${discordRole.name}' has ${memberNames.length} cached members (guild cache: ${msg.guild.members.cache.size}, guild total: ${msg.guild.memberCount})`);
+                    logger.debug(ctx, 'members:', memberNames);
+
                     const pairer = new NamePairer();
                     const pairs = pairer.pair(memberNames, previousTen);
+                    logger.info(ctx, `pairer returned ${pairs?.length ?? 0} pairs`);
+                    logger.debug(ctx, 'pairs:', pairs);
 
                     if (pairs?.length) {
-                        dataService.saveLatest(command, pairs);
+                        await dataService.saveLatest(command, pairs);
+                        logger.info(ctx, 'saved pairings');
 
                         const listEmbed = new EmbedBuilder()
                             .setTitle('Random pairings:')
                             .setDescription(pairs.map((p, i) => `${i + 1}. ${p.player1} vs ${p.player2}`).join('\n'));
 
-                        msg.channel.send({ embeds: [listEmbed] });
+                        await msg.channel.send({ embeds: [listEmbed] });
+                        logger.info(ctx, 'pairings posted');
                     } else {
+                        logger.warn(ctx, `no pairs produced from ${memberNames.length} members`);
                         msg.channel.send('unable to pair: null pairing returned from pairer');
-
                     }
                 } catch (e) {
-                    console.log('error', e);
-
-                    msg.channel.send('unable to pair due to error:', e.message);
+                    logger.error(ctx, 'failed:', e);
+                    msg.channel.send('unable to pair due to error: ' + e.message).catch(err => logger.error(ctx, 'could not send error message:', err));
                 }
             }
 

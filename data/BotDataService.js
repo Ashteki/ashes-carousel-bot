@@ -1,4 +1,5 @@
 const monk = require('monk');
+const logger = require('../logger');
 
 class BotDataService {
     constructor() {
@@ -17,8 +18,8 @@ class BotDataService {
                 limit: 1
             }
         ).catch((err) => {
-            console.log('Unable to fetch latest pairings', err);
-            throw new Error('Unable to fetch latest pairings ' + id);
+            logger.error('Unable to fetch latest pairings for', tag, err);
+            throw new Error('Unable to fetch latest pairings ' + tag);
         });
     }
 
@@ -30,17 +31,20 @@ class BotDataService {
                 limit: amount
             }
         ).catch((err) => {
-            console.log('Unable to fetch latest 2 pairings', err);
-            throw new Error('Unable to fetch latest 2 pairings ' + id);
+            logger.error('Unable to fetch previous pairings for', tag, err);
+            throw new Error('Unable to fetch previous pairings ' + tag);
         });
     }
 
     async saveLatest(tag, pairings) {
-        this.pairings.insert({
+        return this.pairings.insert({
             tag: tag,
             datePaired: new Date(),
             pairings: pairings
-        })
+        }).catch((err) => {
+            logger.error('Unable to save pairings for', tag, err);
+            throw new Error('Unable to save pairings ' + tag);
+        });
     }
 
     delete(id) {
