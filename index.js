@@ -249,10 +249,11 @@ client.on(Events.MessageCreate, async msg => {
             if (action === 'previous') {
                 try {
                     const dataService = new BotDataService();
-                    const latestTwo = await dataService.getPrevious(command);
+                    const latestTwo = await dataService.getPrevious(command, 2);
+                    logger.info(`[previous ${command}] db returned ${latestTwo.length} rounds`);
 
                     if (latestTwo.length === 2) {
-                        latest = latestTwo[1];
+                        const latest = latestTwo[1];
 
                         const listEmbed = new EmbedBuilder()
                             .setTitle(command + ' previous:')
