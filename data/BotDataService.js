@@ -4,7 +4,14 @@ const logger = require('../logger');
 class BotDataService {
     constructor() {
         const mongoUrl = process.env.MONGO_URL;
+        if (!mongoUrl) {
+            logger.error('MONGO_URL is not set');
+        }
         const db = monk(mongoUrl);
+        db.on('open', () => logger.debug('mongo connection open'));
+        db.on('error-opening', (err) => logger.error('mongo connection failed to open:', err));
+        db.on('timeout', () => logger.warn('mongo connection timed out'));
+        db.on('close', () => logger.debug('mongo connection closed'));
 
         this.pairings = db.get('pairings');
         this.nameLinks = db.get('namelinks');

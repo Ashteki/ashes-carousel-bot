@@ -50,6 +50,10 @@ client.on(Events.Error, (err) => logger.error('discord client error:', err));
 client.on(Events.Warn, (info) => logger.warn('discord client warning:', info));
 
 client.on(Events.MessageCreate, async msg => {
+    if (!msg.author?.bot && !msg.content) {
+        // Empty content from a human usually means the Message Content intent is not enabled for the bot
+        logger.info(`message with empty content from ${msg.author?.tag} in #${msg.channel?.name} (partial: ${msg.partial})`);
+    }
     if (msg.content[0] !== '!') {
         const regex = /\[[\w\s]+\]/;
         let cardSearch = msg.content.match(regex);
@@ -64,6 +68,7 @@ client.on(Events.MessageCreate, async msg => {
     if (parts.length > 0 && parts[0].length > 0) {
         command = parts[0].slice(1).toLocaleLowerCase();
     }
+    logger.info(`command received: '${msg.content}' from ${msg.author?.tag} in #${msg.channel?.name} (guild: ${msg.guild?.name})`);
 
     if (parts[0] === '!c') {
         await doCardLookup(msg.content.substring(3), msg);
@@ -144,12 +149,14 @@ client.on(Events.MessageCreate, async msg => {
     if (Object.keys(roleNames).includes(command)) {
         let discordRole = msg.guild.roles.cache.find(r => r.name === roleNames[command]);
         if (!discordRole) {
+            logger.warn(`[${command}] role '${roleNames[command]}' not found in guild cache (${msg.guild?.roles.cache.size} roles cached)`);
             msg.channel.send('role not found: ' + command);
             return;
         }
 
         if (parts.length > 1) {
             const action = parts[1];
+            logger.info(`[${command}] action '${action}' (role '${discordRole.name}' found)`);
 
             if (action === 'list') {
                 const memberNames = discordRole.members.sort((a, b) => a.displayName.toLowerCase() < b.displayName.toLowerCase() ? -1 : 1)
@@ -201,19 +208,40 @@ client.on(Events.MessageCreate, async msg => {
             }
 
             if (action === 'latest') {
+                const ctx = `[latest ${command}]`;
+                logger.info(ctx, `requested by ${msg.author?.tag} in #${msg.channel?.name} (guild: ${msg.guild?.name})`);
                 try {
                     const dataService = new BotDataService();
-                    const latest = await dataService.getLatest(command);
+                    logger.info(ctx, 'fetching latest pairings from db');
+                    const started = Date.now();
+                    // If the db never answers (e.g. connection blocked), say so instead of staying silent
+                    const slowTimer = setTimeout(() => logger.warn(ctx, `db query still pending after ${Date.now() - started}ms`), 10000);
+                    let latest;
+                    try {
+                        latest = await dataService.getLatest(command);
+                    } finally {
+                        clearTimeout(slowTimer);
+                    }
+                    logger.info(ctx, `db returned in ${Date.now() - started}ms: ${latest ? `round from ${latest.datePaired} with ${latest.pairings?.length ?? 'no'} pairings` : 'no document'}`);
 
+                    if (!latest) {
+                        await msg.channel.send('no pairings found for ' + command);
+                        logger.info(ctx, 'posted not-found message');
+                        return;
+                    }
+
+                    const description = latest.datePaired + '\n' + latest.pairings.map((p, i) => `${i + 1}. ${p.player1} vs ${p.player2}`).join('\n');
+                    logger.debug(ctx, `embed description length: ${description.length}`);
                     const listEmbed = new EmbedBuilder()
                         .setTitle(command + ' latest:')
-                        .setDescription(latest.datePaired + '\n' + latest.pairings.map((p, i) => `${i + 1}. ${p.player1} vs ${p.player2}`).join('\n'));
+                        .setDescription(description);
 
-                    msg.channel.send({ embeds: [listEmbed] });
+                    await msg.channel.send({ embeds: [listEmbed] });
+                    logger.info(ctx, 'latest pairings posted');
                 } catch (e) {
-                    logger.error(`${command} ${action} failed:`, e);
+                    logger.error(ctx, 'failed:', e);
 
-                    msg.channel.send('unable to get latest due to error: ' + e.message).catch(err => logger.error('could not send error message:', err));
+                    msg.channel.send('unable to get latest due to error: ' + e.message).catch(err => logger.error(ctx, 'could not send error message:', err));
                 }
             }
 
