@@ -35,6 +35,7 @@ const client = new Client({
 client.on('ready', () => {
     logger.info(`Logged in as ${client.user.tag}!`);
     logPublicIp();
+    BotDataService.checkConnection();
 });
 
 // Logs the outbound public IP (the address MongoDB Atlas sees) to help with Network Access allowlisting.
@@ -450,7 +451,7 @@ async function doLinkAction(ashtekiName, msg) {
             await dataService.updateNameLink(msg.member.displayName, ashtekiName);
             msg.channel.send(`Your discord name is now linked to ${ashtekiName}`);
         } else {
-            dataService.insertNameLink(msg.member.displayName, ashtekiName);
+            await dataService.insertNameLink(msg.member.displayName, ashtekiName);
             msg.channel.send(`Added link: ${ashtekiName} to ${msg.member.displayName}`);
         }
     }

@@ -1,50 +1,61 @@
-const monk = require('monk');
+const { MongoClient } = require('mongodb');
 const logger = require('../logger');
+
+// One client for the whole process: the driver pools connections and connects on first use.
+let client = null;
+
+function getClient() {
+    if (!client) {
+        const mongoUrl = process.env.MONGO_URL;
+        if (!mongoUrl) {
+            throw new Error('MONGO_URL is not set');
+        }
+        // fail queries after 10s instead of the 30s default when the server can't be reached
+        client = new MongoClient(mongoUrl, { serverSelectionTimeoutMS: 10000 });
+        client.on('topologyClosed', () => logger.debug('mongo connection closed'));
+    }
+    return client;
+}
 
 class BotDataService {
     constructor() {
-        const mongoUrl = process.env.MONGO_URL;
-        if (!mongoUrl) {
-            logger.error('MONGO_URL is not set');
-        }
-        const db = monk(mongoUrl);
-        db.on('open', () => logger.debug('mongo connection open'));
-        db.on('error-opening', (err) => logger.error('mongo connection failed to open:', err));
-        db.on('timeout', () => logger.warn('mongo connection timed out'));
-        db.on('close', () => logger.debug('mongo connection closed'));
+        // the database name comes from the connection string's path
+        const db = getClient().db();
 
-        this.pairings = db.get('pairings');
-        this.nameLinks = db.get('namelinks');
+        this.pairings = db.collection('pairings');
+        this.nameLinks = db.collection('namelinks');
+    }
+
+    // Connects and pings the server, so connection problems show up in the log at startup.
+    static async checkConnection() {
+        try {
+            await getClient().db().command({ ping: 1 });
+            logger.info('mongo connection ok');
+        } catch (err) {
+            logger.error('mongo connection failed:', err);
+        }
     }
 
     async getLatest(tag) {
-        return this.pairings.findOne(
-            { "tag": tag },
-            {
-                sort: { _id: -1 },
-                limit: 1
-            }
-        ).catch((err) => {
+        return this.pairings.findOne({ tag: tag }, { sort: { _id: -1 } }).catch((err) => {
             logger.error('Unable to fetch latest pairings for', tag, err);
             throw new Error('Unable to fetch latest pairings ' + tag);
         });
     }
 
     async getPrevious(tag, amount) {
-        return this.pairings.find(
-            { "tag": tag },
-            {
-                sort: { _id: -1 },
-                limit: amount
-            }
-        ).catch((err) => {
+        let cursor = this.pairings.find({ tag: tag }).sort({ _id: -1 });
+        if (amount) {
+            cursor = cursor.limit(amount);
+        }
+        return cursor.toArray().catch((err) => {
             logger.error('Unable to fetch previous pairings for', tag, err);
             throw new Error('Unable to fetch previous pairings ' + tag);
         });
     }
 
     async saveLatest(tag, pairings) {
-        return this.pairings.insert({
+        return this.pairings.insertOne({
             tag: tag,
             datePaired: new Date(),
             pairings: pairings
@@ -54,50 +65,37 @@ class BotDataService {
         });
     }
 
-    delete(id) {
-        return this.decks.remove({ _id: id });
-    }
-
     async getNameLinkByAshtekiName(ashtekiName) {
-        return this.nameLinks.findOne(
-            { "ashtekiName": ashtekiName },
-            {
-                sort: { _id: -1 },
-                limit: 1
-            }
-        ).catch((err) => {
+        return this.nameLinks.findOne({ ashtekiName: ashtekiName }, { sort: { _id: -1 } }).catch((err) => {
             logger.error('Unable to get namelinks', err);
             throw new Error('Unable to get namelinks ' + ashtekiName);
         });
     }
 
     async getNameLinkByDiscordName(discordName) {
-        return this.nameLinks.findOne(
-            { "discordName": discordName },
-            {
-                sort: { _id: -1 },
-                limit: 1
-            }
-        ).catch((err) => {
+        return this.nameLinks.findOne({ discordName: discordName }, { sort: { _id: -1 } }).catch((err) => {
             logger.error('Unable to get namelinks', err);
             throw new Error('Unable to get namelinks ' + discordName);
         });
     }
 
     async insertNameLink(discordName, ashtekiName) {
-        this.nameLinks.insert({
+        return this.nameLinks.insertOne({
             discordName: discordName,
             ashtekiName: ashtekiName
-        })
+        }).catch((err) => {
+            logger.error('Error inserting name link', err);
+            throw new Error('Error inserting name link');
+        });
     }
 
     async updateNameLink(discordName, ashtekiName) {
-        return this.nameLinks.update({ discordName: discordName }, { $set: { ashtekiName: ashtekiName } }).catch((err) => {
+        // monk's update() only changed the first match, so updateOne keeps the same behaviour
+        return this.nameLinks.updateOne({ discordName: discordName }, { $set: { ashtekiName: ashtekiName } }).catch((err) => {
             logger.error('Error setting name link', err);
             throw new Error('Error setting name link');
         });
     }
-
 }
 
 module.exports = BotDataService;
