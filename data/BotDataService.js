@@ -28,6 +28,11 @@ class BotDataService {
 
     // Connects and pings the server, so connection problems show up in the log at startup.
     static async checkConnection() {
+        const driverVersion = require('mongodb/package.json').version;
+        logger.info(`mongodb driver version ${driverVersion}`);
+        if (parseInt(driverVersion, 10) < 6) {
+            logger.error(`mongodb driver ${driverVersion} is installed but 6.x is required: run npm install`);
+        }
         try {
             await getClient().db().command({ ping: 1 });
             logger.info('mongo connection ok');
