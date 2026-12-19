@@ -1,4 +1,5 @@
 const util = require('../util');
+const logger = require('../logger');
 
 class AshesLiveHelper {
     async findCard(searchText) {
@@ -7,14 +8,14 @@ class AshesLiveHelper {
             let response = await util.httpRequest(`https://api.ashes.live/v2/cards/fuzzy-lookup?q=${searchText}`);
 
             if (response[0] !== '{') {
-                console.log('Failed to query ashes.live: %s %s', searchText, response);
+                logger.error(`Failed to query ashes.live: ${searchText}`, response);
 
                 throw new Error('Invalid response from api. Please try again later.');
             }
 
             searchResponse = JSON.parse(response);
         } catch (error) {
-            console.log(`Unable to get card ${searchResponse}`, error);
+            logger.error(`Unable to get card ${searchText}`, error);
 
             throw new Error('Invalid response from Api. Please try again later.');
         }

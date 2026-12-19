@@ -116,7 +116,7 @@ client.on(Events.MessageCreate, async msg => {
 
         if (parts[1] === 'list') {
             const members = lfgRole.members;
-            console.log(members.size);
+            logger.debug(`lfg list: ${members.size} members`);
             const memberNames = members.sort((a, b) => a.displayName.toLowerCase() < b.displayName.toLowerCase() ? -1 : 1)
                 .map(m => m.displayName);
             const listEmbed = new EmbedBuilder()
@@ -211,9 +211,9 @@ client.on(Events.MessageCreate, async msg => {
 
                     msg.channel.send({ embeds: [listEmbed] });
                 } catch (e) {
-                    console.log('error', e);
+                    logger.error(`${command} ${action} failed:`, e);
 
-                    msg.channel.send('unable to get latest due to error:', e.message);
+                    msg.channel.send('unable to get latest due to error: ' + e.message).catch(err => logger.error('could not send error message:', err));
                 }
             }
 
@@ -234,9 +234,9 @@ client.on(Events.MessageCreate, async msg => {
                         msg.channel.send('not found');
                     }
                 } catch (e) {
-                    console.log('error', e);
+                    logger.error(`${command} ${action} failed:`, e);
 
-                    msg.channel.send('unable to get latest due to error:', e.message);
+                    msg.channel.send('unable to get previous due to error: ' + e.message).catch(err => logger.error('could not send error message:', err));
                 }
             }
 
@@ -353,14 +353,14 @@ async function getAshesLiveDeck(deckUrl) {
         let response = await util.httpRequest(`https://api.ashes.live/v2/decks/shared/${uuid}`);
 
         if (response[0] === '<') {
-            console.log('Deck failed to download: %s %s', deck.uuid, response);
+            logger.error(`Deck failed to download: ${uuid}`, response);
 
             throw new Error('Invalid response from api. Please try again later.');
         }
 
         deckResponse = JSON.parse(response);
     } catch (error) {
-        console.log(`Unable to get deck ${uuid}`, error);
+        logger.error(`Unable to get deck ${uuid}`, error);
 
         throw new Error('Invalid response from Api. Please try again later.');
     }

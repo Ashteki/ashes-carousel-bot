@@ -59,7 +59,7 @@ class BotDataService {
                 limit: 1
             }
         ).catch((err) => {
-            console.log('Unable to get namelinks', err);
+            logger.error('Unable to get namelinks', err);
             throw new Error('Unable to get namelinks ' + ashtekiName);
         });
     }
@@ -72,7 +72,7 @@ class BotDataService {
                 limit: 1
             }
         ).catch((err) => {
-            console.log('Unable to get namelinks', err);
+            logger.error('Unable to get namelinks', err);
             throw new Error('Unable to get namelinks ' + discordName);
         });
     }
@@ -86,7 +86,7 @@ class BotDataService {
 
     async updateNameLink(discordName, ashtekiName) {
         return this.nameLinks.update({ discordName: discordName }, { $set: { ashtekiName: ashtekiName } }).catch((err) => {
-            console.log('Error setting name link', err);
+            logger.error('Error setting name link', err);
             throw new Error('Error setting name link');
         });
     }
