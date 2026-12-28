@@ -7,6 +7,7 @@ const NamePairer = require('./algo/NamePairer');
 const addPlayerIds = require('./algo/addPlayerIds');
 const Validator = require('./algo/validator');
 const BotDataService = require('./data/BotDataService');
+const AshtekiService = require('./data/AshtekiService');
 const TextExporter = require('./export/textexporter');
 const util = require('./util');
 const AshesLiveHelper = require('./algo/AshesLiveHelper');
@@ -275,6 +276,11 @@ client.on(Events.MessageCreate, async msg => {
             }
 
             if (action === 'join') {
+                const reason = await new AshtekiService().reasonNotToJoin(command, msg.author.id);
+                if (reason) {
+                    msg.reply(reason);
+                    return;
+                }
                 msg.member.roles.add(discordRole);
                 msg.channel.send(msg.member.displayName + ' joined ' + roleNames[command] + '!');
             }
