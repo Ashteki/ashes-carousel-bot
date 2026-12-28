@@ -4,6 +4,7 @@ const AshesLive = require('./algo/asheslive');
 const Carousel = require('./algo/carousel');
 const Forge = require('./algo/forge');
 const NamePairer = require('./algo/NamePairer');
+const addPlayerIds = require('./algo/addPlayerIds');
 const Validator = require('./algo/validator');
 const BotDataService = require('./data/BotDataService');
 const TextExporter = require('./export/textexporter');
@@ -184,7 +185,10 @@ client.on(Events.MessageCreate, async msg => {
                     logger.debug(ctx, 'members:', memberNames);
 
                     const pairer = new NamePairer();
-                    const pairs = pairer.pair(memberNames, previousTen);
+                    const pairs = addPlayerIds(
+                        pairer.pair(memberNames, previousTen),
+                        discordRole.members.map(m => ({ id: m.id, displayName: m.displayName }))
+                    );
                     logger.info(ctx, `pairer returned ${pairs?.length ?? 0} pairs`);
                     logger.debug(ctx, 'pairs:', pairs);
 
