@@ -6,28 +6,28 @@ describe('AshtekiService', function () {
         this.service = new AshtekiService({ url: 'https://ashteki.test/', secret: 's' }, this.http);
     });
 
-    it('lets a linked member join', async function () {
-        expect(await this.service.reasonNotToJoin('phx', '42')).toBeUndefined();
+    it('does not remind a linked member', async function () {
+        expect(await this.service.linkReminder('42')).toBeUndefined();
         const [url, { headers }] = this.http.get.calls.mostRecent().args;
         expect(url).toBe('https://ashteki.test/api/discord/accounts/42');
         expect(headers.Authorization).toBe('Bearer s');
     });
 
-    it('sends others to the league page', async function () {
+    it('reminds others to link, on their profile', async function () {
         this.http.get.and.resolveTo({ data: { linked: false } });
-        expect(await this.service.reasonNotToJoin('ffl', '42')).toContain('https://ashteki.test/leagues/ffl');
+        expect(await this.service.linkReminder('42')).toContain('https://ashteki.test/profile');
     });
 
-    it('asks to try again when there is no clear answer', async function () {
+    it('says nothing when there is no clear answer', async function () {
         this.http.get.and.resolveTo({ data: '<html>' });
-        expect(await this.service.reasonNotToJoin('phx', '42')).toContain('try again');
+        expect(await this.service.linkReminder('42')).toBeUndefined();
         this.http.get.and.rejectWith(new Error('down'));
-        expect(await this.service.reasonNotToJoin('phx', '42')).toContain('try again');
+        expect(await this.service.linkReminder('42')).toBeUndefined();
     });
 
     it('checks nothing without a secret', async function () {
         const service = new AshtekiService({ secret: '' }, this.http);
-        expect(await service.reasonNotToJoin('phx', '42')).toBeUndefined();
+        expect(await service.linkReminder('42')).toBeUndefined();
         expect(this.http.get).not.toHaveBeenCalled();
     });
 });

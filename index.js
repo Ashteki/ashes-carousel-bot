@@ -276,13 +276,12 @@ client.on(Events.MessageCreate, async msg => {
             }
 
             if (action === 'join') {
-                const reason = await new AshtekiService().reasonNotToJoin(command, msg.author.id);
-                if (reason) {
-                    msg.reply(reason);
-                    return;
-                }
                 msg.member.roles.add(discordRole);
                 msg.channel.send(msg.member.displayName + ' joined ' + roleNames[command] + '!');
+                const reminder = await new AshtekiService().linkReminder(msg.author.id);
+                if (reminder) {
+                    msg.reply(reminder);
+                }
             }
             if (action === 'drop') {
                 msg.member.roles.remove(discordRole);

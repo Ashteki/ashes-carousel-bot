@@ -21,10 +21,11 @@ class AshtekiService {
     }
 
     /**
-     * What to tell a member who has to do something before they can join a league, or undefined if
-     * they can. Without a secret nothing is checked.
+     * A reminder for a member joining a league who hasn't linked their Discord account to Ashteki,
+     * which they need to play their matches there. Undefined if they have, or if that isn't known:
+     * without a secret nothing is checked.
      */
-    async reasonNotToJoin(tag, discordId) {
+    async linkReminder(discordId) {
         if (!this.secret) {
             return undefined;
         }
@@ -35,9 +36,9 @@ class AshtekiService {
         } catch (err) {
             // only the message, as the error holds the request with its secret
             logger.error('could not ask Ashteki whether a member is linked:', err.message);
-            return 'Ashteki could not be reached. Please try again shortly.';
+            return undefined;
         }
-        return `League players link their Discord account to Ashteki. Log in and press Join here: ${this.url}/leagues/${tag}`;
+        return `Before your first match, please link your Discord account to Ashteki: log in and go to ${this.url}/profile`;
     }
 }
 
